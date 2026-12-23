@@ -219,6 +219,21 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
 .fields .wide { grid-column: 1 / -1; }
 .fields input { width: 100%; min-width: 0; font: inherit; font-size: 1.1rem; min-height: 48px; padding: 8px 12px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--ink); }
 .fields input[aria-invalid="true"] { border: 2px solid var(--bad); }
+#factors { display: block; }
+#flist { list-style: none; padding: 0; margin: 20px 0 26px; }
+#flist li { display: grid; grid-template-columns: 1fr 11.5rem auto; gap: 10px 24px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); transition: opacity .2s; }
+#flist li.zero > :not(.seg) { opacity: .5; }
+#flist b { font-weight: 600; }
+#flist small { display: block; font-size: .9rem; line-height: 1.4; color: var(--muted); max-width: 56ch; }
+.win { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; font-size: .95rem; }
+.win i { width: 14px; height: 14px; border-radius: 3px; flex: none; border: 1px dashed var(--muted); }
+.win.own i { background: var(--accent); border: 0; } .win.out i { background: var(--evening); border: 0; }
+#flist .seg button { padding: 6px 12px; min-height: 44px; font-size: .9rem; }
+.score { display: flex; gap: 2px; height: 40px; }
+.score i { border-radius: 4px; transition: flex-grow .3s; min-width: 0; flex: 1 1 0; }
+.scorelab { display: flex; justify-content: space-between; gap: 16px; margin: 8px 0 16px; font-weight: 600; }
+#cpay { margin-top: 12px; padding: 12px 16px; border-radius: 8px; background: var(--bg); }
+#cpay:empty { display: none; }
 .acts-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 #print { display: none; }
 @media print {
@@ -242,6 +257,9 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
   .sim { gap: 32px; padding: 28px; }
 }
 @media (max-width: 820px) {
+  #flist li { grid-template-columns: 1fr; gap: 8px; }
+  #flist .seg { display: flex; }
+  #flist .seg button { flex: 1; }
   .hero { padding: 16px 0 52px; }
   .hero .wrap, .two { grid-template-columns: 1fr; gap: 44px; }
   .kpis { grid-template-columns: 1fr 1fr; }
@@ -474,6 +492,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
           <label>Свой менеджер, в месяц<input id="cOwn" type="text" inputmode="decimal" autocomplete="off" placeholder="Введите сумму"></label>
           <label>Человек<input id="nOwn" type="text" inputmode="numeric" autocomplete="off" value="12"></label>
           <label class="wide">Подрядчик на дни запусков при своей команде, в месяц<input id="cPeak" type="text" inputmode="decimal" autocomplete="off" placeholder="Необязательно"></label>
+          <label class="wide">Прибыль с одной полной оплаты<input id="cVal" type="text" inputmode="decimal" autocomplete="off" placeholder="Необязательно"></label>
         </div>
       </div>
       <div aria-live="polite">
@@ -483,8 +502,21 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
         </div>
         <h3 id="cverdict" style="margin-top:18px"></h3>
         <p id="ctext"></p>
+        <p id="cpay"></p>
         <p class="small muted" style="margin-top:12px">Цены остаются в вашем браузере и не попадают в ссылку на сценарий.</p>
       </div>
+    </div>
+    <div class="card" id="factors">
+      <h3>Сравните не только по цене</h3>
+      <p class="muted">Отметьте, насколько важен каждый фактор. «Важно» даёт 1 балл, «Очень» 2 балла тому, у кого преимущество.</p>
+      <ul id="flist"></ul>
+      <div aria-live="polite">
+        <div class="score" aria-hidden="true"><i id="so" style="background:var(--accent)"></i><i id="sc" style="background:var(--evening)"></i></div>
+        <div class="scorelab"><span id="sot"></span><span id="sct"></span></div>
+        <h3 id="fverdict"></h3>
+        <p id="ftext"></p>
+      </div>
+      <p class="small muted" style="margin-top:12px">Преимущества своей команды ожидаемые: в данных есть показатели только подрядчика. Проверьте их на первом этапе перехода.</p>
     </div>
   </div>
 </section>
@@ -538,7 +570,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
   <h3>Что оставить подрядчику</h3>
   <p>Дни запусков, когда приходит от 420 до 690 контактов.</p>
   <h3>Что проверить до найма</h3>
-  <p>Сравните стоимость своей команды и подрядчика. В исходных данных её нет, но цены можно ввести в блоке о размере смены.</p>
+  <p>Сравните стоимость и другие важные для вас факторы в блоке о размере смены. Цен в исходных данных нет, их нужно ввести.</p>
   <div class="acts">
     <button type="button" class="primary" id="toPlan">Посмотреть план перехода</button>
     <button type="button" class="plain" id="closeRec">Закрыть</button>
@@ -762,11 +794,56 @@ const num = id => {
   return t === '' ? null : ok ? +t : NaN;
 };
 const cost = {};
+/* Факторы: у кого преимущество и на чём это основано */
+const FACTORS = [
+  ['Цена', '', null],
+  ['Скорость ответа', 'Подрядчик отвечает за 15 минут только 6% клиентов. Своей команде можно задать норму ответа.', 'own'],
+  ['Работа вечером', '64% контактов приходят с 18:30 до 22:30. Свой график можно подстроить под это время.', 'own'],
+  ['Живое общение', 'На 65% сообщений у подрядчика сначала отвечает только автоматика.', 'own'],
+  ['Приоритет горячих заявок', 'Они доходят до оплаты в 6 раз чаще. Своя команда берёт их первыми по вашим правилам.', 'own'],
+  ['Знание продукта и клиентов', 'Опыт и история общения остаются в компании. В данных это не измерено.', 'own'],
+  ['Пики в дни запусков', 'При 690 контактах нужно около 27 человек в смене. Своему штату это не по силам.', 'out'],
+  ['Быстрый старт', 'Команда подрядчика уже работает, а своих людей нужно нанять и обучить.', 'out']
+];
+const imp = FACTORS.map(() => 1);
+const WIN = { own: 'Своя команда', out: 'Подрядчик', tie: 'Поровну', none: 'Введите цены' };
+$('#flist').innerHTML = FACTORS.map(([t, d], i) => `<li><div><b>${t}</b><small>${d}</small></div><span class="win"><i></i><span></span></span><div class="seg" role="group" aria-label="Важность: ${t}">${['Не важно', 'Важно', 'Очень'].map((x, v) => `<button type="button" data-i="${i}" data-v="${v}">${x}</button>`).join('')}</div></li>`).join('');
+$$('[data-i]').forEach(b => b.onclick = () => { imp[b.dataset.i] = +b.dataset.v; renderFactors(); });
+function renderFactors() {
+  const sum = { own: 0, out: 0 };
+  $$('#flist li').forEach((li, i) => {
+    const w = i ? FACTORS[i][2] : cost.win || 'none';
+    if (w in sum) sum[w] += imp[i];
+    $('.win', li).className = 'win ' + w; $('.win span', li).textContent = WIN[w];
+    if (!i) $('small', li).textContent = cost.win ? cost.head + '.' : 'Считается по ценам, которые вы ввели выше.';
+    li.classList.toggle('zero', !imp[i]);
+    $$('button', li).forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === imp[i]));
+  });
+  $('#so').style.flexGrow = sum.own; $('#sc').style.flexGrow = sum.out;
+  $('#so').hidden = !sum.own; $('#sc').hidden = !sum.out;
+  $('#sot').textContent = 'Своя команда: ' + sum.own; $('#sct').textContent = 'Подрядчик: ' + sum.out;
+  const lead = sum.own - sum.out;
+  $('#fverdict').textContent = !sum.own && !sum.out ? 'Отметьте хотя бы один важный фактор' : !lead ? 'По вашим приоритетам варианты равны' : lead > 0 ? 'По вашим приоритетам лучше своя команда' : 'По вашим приоритетам лучше подрядчик';
+  $('#ftext').textContent = !sum.own && !sum.out ? '' : !cost.win ? (imp[0] ? 'Цена пока не учтена: введите её в сравнении стоимости.' : '')
+    : cost.win === 'out' && lead > 0 ? 'Своя команда дороже, но остальные преимущества для вас важнее. Проверьте окупаемость в сравнении стоимости.'
+    : cost.win === 'own' && lead < 0 ? 'Своя команда дешевле, но для вас важнее то, в чём сильнее подрядчик.' : '';
+  cost.factors = sum.own || sum.out ? `${$('#fverdict').textContent}: своя команда ${sum.own}, подрядчик ${sum.out}. Очень важно: ${FACTORS.filter((f, i) => imp[i] === 2).map(f => f[0].toLowerCase()).join(', ') || 'ничего не отмечено'}.${cost.win ? '' : ' Цена не учтена.'}` : '';
+}
+/* Сколько дополнительных оплат покроют разницу, если своя команда дороже. Поток августа, тёплые контакты */
+function payback(d, val) {
+  if (d <= .5) return '';
+  if (!val) return 'Своя команда дороже, но может окупиться за счёт продаж. Введите прибыль с одной оплаты, и мы посчитаем, сколько оплат для этого нужно.';
+  const f = FUNNEL.warm, extra = d / val, base = MONTHS[2].warm * f[3] / 100 * 30, x = Math.ceil(f[1] * (1 + extra / base) - 1e-9);
+  const head = `Чтобы покрыть разницу, нужно ещё ${fmt(Math.ceil(extra - 1e-9))} полных оплат в месяц. `;
+  return head + (x > 100 ? 'Одной скоростью ответа этого не добиться: не хватит, даже если диалог начнут все тёплые контакты.' : x > 95 ? 'Одной скоростью ответа этого не добиться: почти все тёплые контакты должны были бы начинать диалог.'
+    : `Для этого диалог должны начинать ${x} из 100 тёплых контактов вместо ${f[1]}, если остальные шаги воронки и августовский поток не изменятся.`);
+}
 function renderCost() {
-  const [o, no, w, nw, pk] = ['#cOut', '#nOut', '#cOwn', '#nOwn', '#cPeak'].map(num), peak = pk ?? 0;
-  const bars = $('#costBars'), say = (a, b) => { $('#cverdict').textContent = a; $('#ctext').textContent = b; };
-  bars.hidden = true; cost.text = '';
-  if ([o, no, w, nw, pk].some(Number.isNaN)) return say('Проверьте выделенное поле', 'Нужно положительное число, например 80 000.');
+  const [o, no, w, nw, pk] = ['#cOut', '#nOut', '#cOwn', '#nOwn', '#cPeak'].map(num), peak = pk ?? 0, val = num('#cVal');
+  const bars = $('#costBars'), say = (a, b) => { $('#cverdict').textContent = a; $('#ctext').textContent = b; $('#cpay').textContent = pay; renderFactors(); };
+  let pay = '';
+  bars.hidden = true; cost.text = ''; cost.win = null;
+  if ([o, no, w, nw, pk, val].some(Number.isNaN)) return say('Проверьте выделенное поле', 'Нужно положительное число, например 80 000.');
   if (!no || !nw) return say('Укажите число людей', 'В обеих командах должен быть хотя бы один человек.');
   if (!o) return say('Введите цену менеджера подрядчика', 'После этого покажем, при какой цене своего менеджера переход окупается.');
   const out = o * no, even = (out - peak) / nw;
@@ -777,9 +854,11 @@ function renderCost() {
   [out, own].forEach((q, i) => { $('#cv' + i).textContent = fmt(q); $('#cb' + i).style.width = `calc((100% - 9.5rem) * ${q / max})`; });
   const share = fmt(Math.abs(d) / out * 100, Math.abs(d) / out < .1 ? 1 : 0);
   const head = Math.abs(d) < .5 ? 'Стоимость одинаковая' : `Своя команда ${d > 0 ? 'дешевле' : 'дороже'} на ${fmt(Math.abs(d))} в месяц`;
+  cost.win = Math.abs(d) < .5 ? 'tie' : d > 0 ? 'own' : 'out'; cost.head = head;
+  pay = payback(-d, val);
   const more = Math.abs(d) < .5 ? '' : `Это ${share}% от расходов на подрядчика и ${fmt(Math.abs(d) * 12)} за год. `;
-  say(head, more + edge + (d < -.5 ? ' Разницу сравните с приростом оплат в блоке воронки.' : ''));
-  cost.text = `Подрядчик: ${fmt(out)} в месяц (${no} чел.). Своя команда: ${fmt(own)} в месяц (${nw} чел.${peak ? ', включая подрядчика на пики' : ''}). ${head}.`;
+  say(head, more + edge);
+  cost.text = `Подрядчик: ${fmt(out)} в месяц (${no} чел.). Своя команда: ${fmt(own)} в месяц (${nw} чел.${peak ? ', включая подрядчика на пики' : ''}). ${head}.` + (pay && val ? ' ' + pay : '');
 }
 $$('#cost input').forEach(i => {
   i.oninput = renderCost;
@@ -790,6 +869,7 @@ $$('#cost input').forEach(i => {
 function link(anchor) {
   const q = new URLSearchParams({ m: state.m, k: state.k, l: +state.launch, f: state.f, s: state.step, d: state.d, n: state.n });
   for (const f of ['warm', 'hot']) if (whatIf[f]) q.set('w_' + f, whatIf[f]);
+  q.set('i', imp.join(''));
   return location.href.split(/[?#]/)[0] + '?' + q + (anchor ? '#' + anchor : '');
 }
 (function () {
@@ -799,6 +879,7 @@ function link(anchor) {
   int('d', 0, 2, v => state.d = v); int('n', 4, 14, v => state.n = v);
   for (const [k, f] of [['k', 'k'], ['f', 'f']]) if (['warm', 'hot'].includes(q.get(k))) state[f] = q.get(k);
   for (const f of ['warm', 'hot']) int('w_' + f, FUNNEL[f][1], 95, v => whatIf[f] = v);
+  if (/^[012]{8}$/.test(q.get('i') || '')) [...q.get('i')].forEach((v, i) => imp[i] = +v);
   $('#n').value = state.n; $('#launch').checked = state.launch;
 })();
 $$('[data-share]').forEach(b => {
@@ -825,6 +906,7 @@ function buildPrint() {
     <h2>План перехода</h2><ol style="padding-left:1.4em">${$$('.plan li').map(l => `<li><b>${$('h3', l).textContent}.</b> ${$('p', l).textContent}</li>`).join('')}</ol>
     <h2>Выбранный сценарий</h2><p>${['Обычный день', 'День запуска', 'Пик запуска'][state.d]}, менеджеров в смене: ${state.n}. ${$('#status').textContent}. ${$('#simtext').textContent}</p>${x > v ? `<p>${$('#wlab').textContent}: ${x} вместо ${v}. ${$('#wtext').textContent}</p>` : ''}
     ${cost.text ? `<h2>Стоимость на ваших ценах</h2><p>${cost.text}</p>` : ''}
+    ${cost.factors ? `<h2>Не только цена</h2><p>${cost.factors}</p>` : ''}
     <h2>Допущения</h2>${$('.assume').outerHTML}<p style="margin-top:8pt">${$('footer div').textContent}</p>`;
 }
 addEventListener('beforeprint', buildPrint);
