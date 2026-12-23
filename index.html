@@ -203,6 +203,38 @@ dialog .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .plain:hover { border-color: var(--ink); }
 footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
 
+.card { background: var(--surface); border-radius: 14px; padding: clamp(20px, 3vw, 36px); margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 48px; }
+.card h3 { margin-bottom: 8px; }
+.card label.big-label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; margin-top: 18px; }
+.card output.num { font-size: 2.6rem; }
+.pair { display: grid; gap: 14px; align-content: start; }
+.pair .line span:first-child { display: block; font-size: .95rem; color: var(--muted); margin-bottom: 4px; }
+.pair .line div { display: flex; align-items: center; gap: 12px; }
+.pair i { display: block; height: 34px; border-radius: 0 4px 4px 0; background: var(--accent); transition: width .3s; flex: none; min-width: 2px; }
+.pair .line:first-child i { background: var(--evening); }
+.pair .num { font-size: 1.7rem; white-space: nowrap; }
+.fields { display: grid; grid-template-columns: 1fr 6.5rem; gap: 14px; margin-top: 18px; }
+.fields label { font-size: .92rem; line-height: 1.3; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.fields .wide { grid-column: 1 / -1; }
+.fields input { width: 100%; min-width: 0; font: inherit; font-size: 1.1rem; min-height: 48px; padding: 8px 12px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.fields input[aria-invalid="true"] { border: 2px solid var(--bad); }
+.acts-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+#print { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html { font-size: 10.5pt; }
+  body { background: #fff; color: #000; font-size: 10.5pt; line-height: 1.4; }
+  body > *:not(#print) { display: none !important; }
+  #print { display: block; }
+  #print h1 { font-size: 24pt; margin-bottom: 6pt; }
+  #print h2 { font-size: 15pt; margin: 14pt 0 5pt; break-after: avoid; }
+  #print h3 { font-size: 11.5pt; }
+  #print p, #print ul, #print ol { max-width: none; }
+  #print li { break-inside: avoid; margin-bottom: 3pt; }
+  #print table { max-width: none; }
+  #print .assume { gap: 0; }
+  #print th, #print td { color: #000; border-color: #999; padding: 4pt 8pt 4pt 0; }
+}
 @media (min-width: 1700px) { html { font-size: 118%; } }
 @media (max-width: 1020px) {
   .hero .wrap, .two { gap: 36px; }
@@ -216,6 +248,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
   section.block { padding: 52px 0; }
 }
 @media (max-width: 640px) {
+  .card { grid-template-columns: 1fr; padding: 20px 16px; }
   .sim { grid-template-columns: 1fr; padding: 22px 16px; gap: 28px; }
   .seg { width: 100%; }
   header .seg { width: auto; }
@@ -373,6 +406,23 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
     <div class="funnel" id="fsteps"></div>
     <div class="legend"><span><i style="background:var(--accent);border-radius:3px"></i>дошли до шага</span><span><i style="background:repeating-linear-gradient(135deg,var(--evening) 0 2px,transparent 2px 7px)"></i>потеряли на этом шаге</span></div>
     <p id="fnote" aria-live="polite"></p>
+    <div class="card">
+      <div>
+        <h3>Что если отвечать быстрее</h3>
+        <p class="muted small">Чем быстрее ответ, тем больше диалогов может начаться. Задайте свою долю и посмотрите на оплаты.</p>
+        <label for="w" class="big-label"><span id="wlab"></span><output class="num" id="wout" for="w"></output></label>
+        <input type="range" id="w" max="95" step="1">
+        <div class="ends" style="margin:0"><span id="wmin"></span><span>95</span></div>
+      </div>
+      <div aria-live="polite">
+        <div class="pair">
+          <div class="line"><span>Полных оплат в день сейчас</span><div><i id="wb0"></i><span class="num" id="wv0"></span></div></div>
+          <div class="line"><span>Полных оплат в день в сценарии</span><div><i id="wb1"></i><span class="num" id="wv1"></span></div></div>
+        </div>
+        <p id="wtext" style="margin-top:16px"></p>
+        <p class="small muted" style="margin-top:8px">Это сценарий, а не прогноз: остальные шаги воронки считаем неизменными.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -412,6 +462,29 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
         </div>
       </div>
     </div>
+    <div class="acts-row"><button type="button" class="plain" data-share="shift">Скопировать ссылку на сценарий</button></div>
+    <div class="card" id="cost">
+      <div>
+        <h3>Сравните стоимость на своих ценах</h3>
+        <p class="muted small">В исходных данных цен нет. Введите расходы за месяц в одной валюте. Для своего менеджера учитывайте налоги, рабочее место и обучение.</p>
+        <div class="fields">
+          <label>Менеджер подрядчика, в месяц<input id="cOut" type="text" inputmode="decimal" autocomplete="off" placeholder="Введите сумму"></label>
+          <label>Человек<input id="nOut" type="text" inputmode="numeric" autocomplete="off" value="12"></label>
+          <label>Свой менеджер, в месяц<input id="cOwn" type="text" inputmode="decimal" autocomplete="off" placeholder="Введите сумму"></label>
+          <label>Человек<input id="nOwn" type="text" inputmode="numeric" autocomplete="off" value="12"></label>
+          <label class="wide">Подрядчик на дни запусков при своей команде, в месяц<input id="cPeak" type="text" inputmode="decimal" autocomplete="off" placeholder="Необязательно"></label>
+        </div>
+      </div>
+      <div aria-live="polite">
+        <div class="pair" id="costBars" hidden>
+          <div class="line"><span>Подрядчик, в месяц</span><div><i id="cb0"></i><span class="num" id="cv0"></span></div></div>
+          <div class="line"><span>Своя команда и пики, в месяц</span><div><i id="cb1"></i><span class="num" id="cv1"></span></div></div>
+        </div>
+        <h3 id="cverdict" style="margin-top:18px"></h3>
+        <p id="ctext"></p>
+        <p class="small muted" style="margin-top:12px">Цены остаются в вашем браузере и не попадают в ссылку на сценарий.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -426,6 +499,10 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
       <li><h3>Забрать обычные дни</h3><p>Доведите штат до 12 человек, чтобы каждый день выходило не меньше 7. Подрядчик больше не нужен в обычные дни.</p></li>
       <li><h3>Оставить подрядчика на пики</h3><p>При 690 контактах нужно около 27 менеджеров в смене. Держать их в штате ради двух дней запуска невыгодно по загрузке.</p></li>
     </ol>
+    <div class="acts-row">
+      <button type="button" class="plain" data-share="">Скопировать ссылку на сценарий</button>
+      <button type="button" class="plain" id="pdf">Сохранить в PDF</button>
+    </div>
     <details>
       <summary>Как посчитан штат и какие есть допущения</summary>
       <ul class="assume small" style="margin-top:12px">
@@ -435,7 +512,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
         <li>В исходных данных указаны и 6 смен в неделю, и график 5/2. За основу взят 5/2. При 6 сменах хватит 9 человек, с резервом 10.</li>
         <li>Нагрузка в дни запусков растёт вместе с числом контактов: 420 контактов дают около 115 часов, 690 около 188.</li>
         <li>Если вся вечерняя работа делается сразу, с 18:30 до 22:30 нужно около 8 человек одновременно. При смене из 7 часть менее срочных контактов перейдёт на другое время.</li>
-        <li>Стоимости подрядчика и найма в данных нет. До найма сравните бюджеты.</li>
+        <li>Стоимости подрядчика и найма в данных нет. До найма сравните бюджеты на своих ценах.</li>
       </ul>
     </details>
   </div>
@@ -445,6 +522,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
 <footer><div class="wrap small muted">Тестовое задание. Компания и все цифры вымышлены. Период наблюдения: июнь, июль и август 2026 года.</div></footer>
 
 <div id="tip" role="tooltip"></div>
+<div id="print"></div>
 
 <dialog id="rec" aria-labelledby="recTitle">
   <h2 id="recTitle">Переходить к своей команде поэтапно</h2>
@@ -459,7 +537,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; }
   <h3>Что оставить подрядчику</h3>
   <p>Дни запусков, когда приходит от 420 до 690 контактов.</p>
   <h3>Что проверить до найма</h3>
-  <p>Сравните стоимость своей команды и подрядчика. В исходных данных её нет.</p>
+  <p>Сравните стоимость своей команды и подрядчика. В исходных данных её нет, но цены можно ввести в блоке о размере смены.</p>
   <div class="acts">
     <button type="button" class="primary" id="toPlan">Посмотреть план перехода</button>
     <button type="button" class="plain" id="closeRec">Закрыть</button>
@@ -622,7 +700,22 @@ function renderFunnel() {
     ? `Начинаем со 100 обращений. В ${m.in} за день приходило ${day}. Нажмите на следующий шаг, чтобы увидеть потери.`
     : `${STEPS[i]}: ${v[i]} из 100, в ${m.in} это ${approx(day * v[i] / 100)} в день. На этом шаге теряется ${lost[i]} из 100${i === worst ? ', больше всего в воронке' : ''}.`;
   press($$('[data-f]'), b => b.dataset.f === state.f);
+  renderWhatIf();
 }
+/* Что если: доля начавших диалог растёт, остальные шаги без изменений */
+const whatIf = {};
+function renderWhatIf() {
+  const v = FUNNEL[state.f], m = MONTHS[state.m], x = whatIf[state.f] ?? v[1];
+  const now = m[state.f] * v[3] / 100, next = now * x / v[1], max = m[state.f] * v[3] / 100 * 95 / v[1];
+  const r = $('#w'); r.min = v[1]; r.value = x;
+  $('#wmin').textContent = v[1] + ', как сейчас';
+  $('#wlab').textContent = state.f === 'warm' ? 'Начнут диалог из 100 тёплых' : 'Начнут диалог из 100 горячих';
+  $('#wout').textContent = x;
+  [now, next].forEach((q, i) => { $('#wv' + i).textContent = fmt(q, 1); $('#wb' + i).style.width = `calc((100% - 70px) * ${q / max})`; });
+  $('#wtext').textContent = x === v[1] ? 'Сдвиньте ползунок вправо, чтобы увидеть прирост.'
+    : `Прирост ${fmt(next - now, 1)} оплаты в день, около ${fmt((next - now) * 30)} за 30 дней при потоке ${['июня', 'июля', 'августа'][state.m]}.`;
+}
+$('#w').oninput = e => { whatIf[state.f] = +e.target.value; renderWhatIf(); };
 $$('.fstep').forEach(b => b.onclick = () => { state.step = +b.dataset.s; renderFunnel(); });
 $$('[data-f]').forEach(b => b.onclick = () => { state.f = b.dataset.f; renderFunnel(); });
 
@@ -660,6 +753,82 @@ function renderSim() {
 $('#n').oninput = e => { state.n = +e.target.value; renderSim(); };
 $$('[data-d]').forEach(b => b.onclick = () => { state.d = +b.dataset.d; renderSim(); });
 
+/* Стоимость: только введённые пользователем цены */
+const num = id => {
+  const el = $(id), t = el.value.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+  const ok = t === '' || (/^\d+(\.\d+)?$/.test(t) && +t < 1e12);
+  el.setAttribute('aria-invalid', !ok);
+  return t === '' ? null : ok ? +t : NaN;
+};
+const cost = {};
+function renderCost() {
+  const [o, no, w, nw, pk] = ['#cOut', '#nOut', '#cOwn', '#nOwn', '#cPeak'].map(num), peak = pk ?? 0;
+  const bars = $('#costBars'), say = (a, b) => { $('#cverdict').textContent = a; $('#ctext').textContent = b; };
+  bars.hidden = true; cost.text = '';
+  if ([o, no, w, nw, pk].some(Number.isNaN)) return say('Проверьте выделенное поле', 'Нужно положительное число, например 80 000.');
+  if (!no || !nw) return say('Укажите число людей', 'В обеих командах должен быть хотя бы один человек.');
+  if (!o) return say('Введите цену менеджера подрядчика', 'После этого покажем, при какой цене своего менеджера переход окупается.');
+  const out = o * no, even = (out - peak) / nw;
+  const edge = even > 0 ? `Своя команда выгоднее, пока один её менеджер стоит меньше ${fmt(even)} в месяц.` : 'Подрядчик на дни запусков стоит не меньше всей нынешней команды, поэтому экономии не будет.';
+  if (!w) return say('Осталось ввести цену своего менеджера', edge);
+  const own = w * nw + peak, d = out - own, max = Math.max(out, own);
+  bars.hidden = false;
+  [out, own].forEach((q, i) => { $('#cv' + i).textContent = fmt(q); $('#cb' + i).style.width = `calc((100% - 9.5rem) * ${q / max})`; });
+  const share = fmt(Math.abs(d) / out * 100, Math.abs(d) / out < .1 ? 1 : 0);
+  const head = Math.abs(d) < .5 ? 'Стоимость одинаковая' : `Своя команда ${d > 0 ? 'дешевле' : 'дороже'} на ${fmt(Math.abs(d))} в месяц`;
+  const more = Math.abs(d) < .5 ? '' : `Это ${share}% от расходов на подрядчика и ${fmt(Math.abs(d) * 12)} за год. `;
+  say(head, more + edge + (d < -.5 ? ' Разницу сравните с приростом оплат в блоке воронки.' : ''));
+  cost.text = `Подрядчик: ${fmt(out)} в месяц (${no} чел.). Своя команда: ${fmt(own)} в месяц (${nw} чел.${peak ? ', включая подрядчика на пики' : ''}). ${head}.`;
+}
+$$('#cost input').forEach(i => {
+  i.oninput = renderCost;
+  i.onblur = () => { const v = num('#' + i.id); if (v !== null && !Number.isNaN(v)) i.value = v.toLocaleString('ru-RU', { maximumFractionDigits: 2 }); };
+});
+
+/* Ссылка на сценарий */
+function link(anchor) {
+  const q = new URLSearchParams({ m: state.m, k: state.k, l: +state.launch, f: state.f, s: state.step, d: state.d, n: state.n });
+  for (const f of ['warm', 'hot']) if (whatIf[f]) q.set('w_' + f, whatIf[f]);
+  return location.href.split(/[?#]/)[0] + '?' + q + (anchor ? '#' + anchor : '');
+}
+(function () {
+  const q = new URLSearchParams(location.search);
+  const int = (key, lo, hi, set) => { const v = q.get(key); if (/^\d+$/.test(v || '') && +v >= lo && +v <= hi) set(+v); };
+  int('m', 0, 2, v => state.m = v); int('l', 0, 1, v => state.launch = !!v); int('s', 0, 3, v => state.step = v);
+  int('d', 0, 2, v => state.d = v); int('n', 4, 14, v => state.n = v);
+  for (const [k, f] of [['k', 'k'], ['f', 'f']]) if (['warm', 'hot'].includes(q.get(k))) state[f] = q.get(k);
+  for (const f of ['warm', 'hot']) int('w_' + f, FUNNEL[f][1], 95, v => whatIf[f] = v);
+  $('#n').value = state.n; $('#launch').checked = state.launch;
+})();
+$$('[data-share]').forEach(b => {
+  const label = b.textContent;
+  b.onclick = async () => {
+    const url = link(b.dataset.share);
+    let ok = true;
+    try { await navigator.clipboard.writeText(url); } catch (e) {
+      const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+      ok = document.execCommand('copy'); t.remove(); b.focus();
+    }
+    if (!ok) history.replaceState(null, '', url);
+    b.textContent = ok ? 'Ссылка скопирована' : 'Скопируйте из адресной строки';
+    setTimeout(() => b.textContent = label, 2500);
+  };
+});
+
+/* PDF: краткая версия для печати */
+function buildPrint() {
+  const v = FUNNEL[state.f][1], x = whatIf[state.f] ?? v;
+  $('#print').innerHTML = `<h1>${$('h1').textContent}</h1><p>${$('.lead').textContent}</p>
+    <h2>Какой нужен штат</h2><table><tr><th>Показатель</th><th>Человек</th></tr><tr><td>В смене каждый день: 48 ч ÷ 7 ч</td><td>7</td></tr><tr><td>Базовый штат при графике 5/2</td><td>10</td></tr><tr><td>Штат с резервом 20%</td><td>12</td></tr></table>
+    <h2>Почему</h2>${$('#rec ul').outerHTML}
+    <h2>План перехода</h2><ol style="padding-left:1.4em">${$$('.plan li').map(l => `<li><b>${$('h3', l).textContent}.</b> ${$('p', l).textContent}</li>`).join('')}</ol>
+    <h2>Выбранный сценарий</h2><p>${['Обычный день', 'День запуска', 'Пик запуска'][state.d]}, менеджеров в смене: ${state.n}. ${$('#status').textContent}. ${$('#simtext').textContent}</p>${x > v ? `<p>${$('#wlab').textContent}: ${x} вместо ${v}. ${$('#wtext').textContent}</p>` : ''}
+    ${cost.text ? `<h2>Стоимость на ваших ценах</h2><p>${cost.text}</p>` : ''}
+    <h2>Допущения</h2>${$('.assume').outerHTML}<p style="margin-top:8pt">${$('footer div').textContent}</p>`;
+}
+addEventListener('beforeprint', buildPrint);
+$('#pdf').onclick = () => { buildPrint(); print(); };
+
 /* Рекомендация */
 const rec = $('#rec');
 $$('[data-open]').forEach(b => b.onclick = () => rec.showModal());
@@ -667,7 +836,8 @@ $('#closeRec').onclick = () => rec.close();
 rec.onclick = e => { if (e.target === rec) rec.close(); };
 $('#toPlan').onclick = () => { rec.close(); $('#plan').scrollIntoView(); };
 
-renderFlow(); renderPeriod(); renderSim();
+renderFlow(); renderPeriod(); renderSim(); renderCost();
+if (location.search && location.hash === '#shift') document.fonts.ready.then(() => $('#shift').scrollIntoView({ behavior: 'instant' }));
 </script>
 </body>
 </html>
